@@ -12,7 +12,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../assets/css/site.css">
 </head>
-<body>
+<body class="project">
 
 <header class="site-header">
   <div class="wrap">
@@ -119,6 +119,20 @@
 
       <p>The neural network was the most accurate model on the test block. It reduced RMSE by 66% relative to the mean predictor and by about 6% relative to linear regression. Its validation RMSE was 4.26 N·m, against 4.62 for linear regression.</p>
 
+      <figure class="figure-block">
+        <div class="frame">
+          <img src="../assets/img/ml/test-rmse.png" alt="Bar chart of joint 1 test RMSE for each model, from the neural network at 5.25 N·m to the mean predictor at 15.60 N·m." loading="lazy">
+          <figcaption>Joint 1 torque prediction error on the unseen test block. Lower is better.</figcaption>
+        </div>
+      </figure>
+
+      <figure class="figure-block">
+        <div class="frame">
+          <img src="../assets/img/ml/pred-vs-recorded.png" alt="Predicted and recorded joint 1 torque over the first 400 test samples, for the neural network and linear regression." loading="lazy">
+          <figcaption>Predicted and recorded joint 1 torque over the first 400 test samples. The neural network (solid blue) follows the recorded torque closely, and linear regression (dashed) is close behind.</figcaption>
+        </div>
+      </figure>
+
       <h3>Which motion measurements matter</h3>
       <p>We retrained each selected model on three nested input groups. The table shows validation RMSE (N·m); the mean predictor scores 16.09.</p>
       <div class="table-wrap">
@@ -133,6 +147,14 @@
           </tbody>
         </table>
       </div>
+
+      <figure class="figure-block">
+        <div class="frame">
+          <img src="../assets/img/ml/input-groups.png" alt="Validation RMSE for linear regression and the neural network as position, velocity and acceleration inputs are added." loading="lazy">
+          <figcaption>Validation RMSE as input groups are added. Accelerations are what brings the error down from the mean-predictor level.</figcaption>
+        </div>
+      </figure>
+
       <ul>
         <li><strong>Accelerations are the key input.</strong> Positions alone do worse than predicting the mean, for every model.</li>
         <li><strong>Velocities help the non-linear models.</strong> They reduce error for the random forest and kNN, but barely help linear regression, consistent with their quadratic effect on torque.</li>
@@ -142,6 +164,20 @@
       <h3>Where each model struggles</h3>
       <p>Test rows were split into the 10% with the largest torque magnitude and the remaining 90%. The neural network had the lowest error on the typical rows, and the random forest had the lowest error on the peaks. Every model under-predicted the size of the peaks, which is where most of the remaining error sits.</p>
       <p>Test rows were also ranked by how familiar they were, measured as the distance to the nearest training row. kNN's error rose fastest as the motion became less familiar: its RMSE on the least familiar fifth was 12.02 N·m, against 4.98 N·m on the most familiar. The network's small advantage over linear regression shrank on unfamiliar motion, which fits a ReLU network behaving almost linearly outside its training data.</p>
+
+      <figure class="figure-block">
+        <div class="frame">
+          <img src="../assets/img/ml/peaks-vs-typical.png" alt="Test RMSE on the largest 10% of torques and on the remaining 90%, for each model." loading="lazy">
+          <figcaption>Test RMSE on the top 10% of torque magnitudes (peaks) and on the other 90% (typical motion). Every model is worst on the peaks.</figcaption>
+        </div>
+      </figure>
+
+      <figure class="figure-block">
+        <div class="frame">
+          <img src="../assets/img/ml/familiarity.png" alt="Test RMSE by quintile of distance to the nearest training row, for each model. Error rises for all models, fastest for kNN." loading="lazy">
+          <figcaption>Test RMSE by how unfamiliar the motion is, from the most familiar fifth (Q1) to the least familiar (Q5). kNN's error rises fastest.</figcaption>
+        </div>
+      </figure>
 
       <div class="callout">
         <p><strong>Main takeaway:</strong> the simplest physically motivated model captured most of the gain, and the neural network added a further 6% only once it was made small and strongly regularized. Local, copy-the-neighbour methods were the least suited to motion that differs from the training data.</p>

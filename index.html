@@ -73,28 +73,22 @@
         </figure>
       </article>
 
-      <!-- Joint torque ML -->
+      <!-- Vehicle dynamics -->
       <article class="feature">
         <figure class="figure">
-          <div class="bars" role="img" aria-label="Test RMSE by model: neural network 5.25, random forest 5.39, linear regression 5.57, Lasso 5.58, kNN 8.09, inertia-only 13.61, mean predictor 15.60 N·m.">
-            <div class="bar-row best"><span class="label">Neural network</span><span class="track"><span class="fill" style="width:33.6%"></span></span><span class="val">5.25</span></div>
-            <div class="bar-row"><span class="label">Random forest</span><span class="track"><span class="fill" style="width:34.5%"></span></span><span class="val">5.39</span></div>
-            <div class="bar-row"><span class="label">Linear regression</span><span class="track"><span class="fill" style="width:35.6%"></span></span><span class="val">5.57</span></div>
-            <div class="bar-row"><span class="label">kNN (k=20)</span><span class="track"><span class="fill" style="width:51.8%"></span></span><span class="val">8.09</span></div>
-            <div class="bar-row"><span class="label">Mean predictor</span><span class="track"><span class="fill" style="width:100%"></span></span><span class="val">15.60</span></div>
-          </div>
-          <figcaption>Test-block RMSE (N·m), joint 1 torque. Lower is better.</figcaption>
+          <img src="assets/img/vehicle/ekf-friction.png" alt="Sideslip and friction estimates from an extended Kalman filter, in a steering sweep and in straight-line driving." loading="lazy">
+          <figcaption>Extended Kalman filter estimates of sideslip and friction (vehicle dynamics study).</figcaption>
         </figure>
         <div>
           <ul class="tags">
-            <li class="tag">Machine learning</li>
-            <li class="tag">Regression</li>
-            <li class="tag">Robot dynamics</li>
+            <li class="tag">Controls</li>
+            <li class="tag">State estimation</li>
+            <li class="tag">MATLAB</li>
           </ul>
-          <h3>Neural torque estimator</h3>
-          <p>I worked with two teammates to train linear, kNN, random-forest and neural-network models on the public SARCOS arm dataset. Each model predicts one joint's torque from measured position, velocity and acceleration. A time-ordered split and a sealed test block kept the evaluation honest. The best small, regularized network reached a 5.25 N·m test RMSE, a 66% reduction over always predicting the mean.</p>
+          <h3>Vehicle dynamics: friction, control and estimation</h3>
+          <p>A bicycle-model simulation that started as an ME 303 course project. I audited the original code, then added yaw control, an EKF that estimates road friction, and a lane-change planner for icy roads. The study reports what the simulations predict and where they break down.</p>
           <div class="link-row">
-            <a class="textlink" href="projects/joint-torque-ml.html">Read the study</a>
+            <a class="textlink" href="projects/vehicle-dynamics.html">Read the study</a>
           </div>
         </div>
       </article>
@@ -180,11 +174,11 @@
           <div class="card-foot">Design team project</div>
         </article>
 
-        <article class="card card--static" data-tags="sim">
-          <ul class="tags"><li class="tag tag--neutral">ME 303</li></ul>
+        <article class="card" data-tags="controls sim">
+          <ul class="tags"><li class="tag">ME 303 · revised</li></ul>
           <h3>Vehicle dynamics simulation</h3>
-          <p>A two-degree-of-freedom car model solved in MATLAB with Euler's method and fourth-order Runge-Kutta.</p>
-          <div class="card-foot">Course project</div>
+          <p>Friction limits, yaw control, a friction-estimating EKF and lane-change planning on ice, built in MATLAB on a bicycle model.</p>
+          <div class="card-foot"><a href="projects/vehicle-dynamics.html">Read the study</a></div>
         </article>
 
         <article class="card card--static" data-tags="design">

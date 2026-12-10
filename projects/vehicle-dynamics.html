@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vehicle Dynamics Simulation | Vikesh Mistry</title>
+  <meta name="description" content="A bicycle-model vehicle dynamics study, revised from an ME 303 project: friction limits, yaw control, a friction-estimating EKF and lane-change planning on ice.">
+  <meta name="theme-color" content="#f6f5f1">
+  <link rel="icon" href="../assets/img/turtle.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body class="project">
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../index.html">Vikesh Mistry</a>
+    <nav class="nav" aria-label="Main">
+      <a href="../index.html#projects">Projects</a>
+      <a href="../about.html">About</a>
+      <a href="../index.html#contact">Contact</a>
+      <a class="nav-cta" href="../assets/files/Vikesh-Mistry-Resume.pdf">Résumé</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+  <section class="page-hero">
+    <div class="wrap">
+      <a class="back" href="../index.html#projects">← All projects</a>
+      <p class="eyebrow">ME 303 · Vehicle dynamics · Revised</p>
+      <h1>Vehicle dynamics: friction, control and estimation</h1>
+      <p class="lede">The original ME 303 project modelled a car's handling with a bicycle model. I audited that code, then extended the model to test the report's open questions and to cover yaw control, state estimation and planning on low-friction roads.</p>
+      <div class="meta">
+        <span><strong>Course</strong> ME 303, University of Waterloo</span>
+        <span><strong>Tools</strong> MATLAB, Euler and RK4 integrators</span>
+        <span><strong>Code</strong> <a href="https://github.com/vik3shio/Vehicle-Dynamics-Model" target="_blank" rel="noopener">github.com/vik3shio/Vehicle-Dynamics-Model ↗</a></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--tight">
+    <div class="wrap prose">
+      <h2>What the study found</h2>
+      <ol>
+        <li><strong>The original code had errors that changed its conclusions.</strong> Its RK4 weights summed to 4/3, which made it less accurate than Euler, contrary to the report.</li>
+        <li><strong>The report's stability result is a knife-edge.</strong> Its car has a stability margin of 570 N, about 2% of the front-axle term. Sampling its uncertain parameters, 62 of 120 draws understeered, and 36 of the 58 that oversteered had a critical speed below 100 km/h.</li>
+        <li><strong>Friction is the bottleneck, not the controller.</strong> A PID yaw controller cut the dry yaw-rate error from 0.163 to 0.035 rad/s. On ice, sideslip still reached about 50°.</li>
+        <li><strong>Sideslip and friction can be estimated, but only with excitation.</strong> An EKF tracked a dry-to-ice switch within 1.2 s during a steering sweep. On straight-line driving the ungated filter was confidently wrong, and gating the friction update on predicted tire slip fixed it.</li>
+        <li><strong>Learned friction estimators fail quietly outside their training data.</strong> They cut the error from 0.24 to 0.13 in-distribution, but were biased by about 0.10 when tire stiffness changed.</li>
+        <li><strong>Friction limits have to be part of planning.</strong> On ice (μ = 0.20), a nominal MPC that assumes μ = 0.85 overshot to 6.7 m in a 3.5 m lane change at 60 km/h. A planner that stretched the manoeuvre cut that to 1.7 m, but no ice variant finished within 1 m.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="section section--alt">
+    <div class="wrap prose">
+      <h2>The starting point</h2>
+      <p>The model is the linear two-degree-of-freedom bicycle from the original report, with its parameters, at 75 km/h. Extensions were added only where a question needed them, and each one is justified in the research report. Values marked as assumed are not measurements, and the study uses no measured data.</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Quantity</th><th class="num">Value</th><th>Source</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Mass</td><td class="num">1400 kg</td><td>Original report</td></tr>
+            <tr><td>Centre of gravity to front / rear axle</td><td class="num">1.14 m / 1.33 m</td><td>Original report</td></tr>
+            <tr><td>Cornering stiffness, front / rear</td><td class="num">25 000 / 21 000 N/rad</td><td>Original report</td></tr>
+            <tr><td>Yaw inertia</td><td class="num">2420 kg·m²</td><td>Original report</td></tr>
+            <tr><td>Stability margin (aC<sub>f</sub> − bC<sub>r</sub>)</td><td class="num">570 N</td><td>Derived</td></tr>
+            <tr><td>Friction μ, dry / ice (summer)</td><td class="num">0.85 / 0.07</td><td>Assumed</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap prose">
+      <h2>Checking the original code</h2>
+      <p>Before extending the model I checked the original code against the report, and the audit found errors that changed conclusions. As written, its RK4 had weights summing to 4/3, so it was less accurate than Euler. The hard-coded Euler matrix entry was also wrong at other speeds. The plotted "lateral acceleration" was really lateral velocity, and the claim of "1 g at 96 km/h" does not follow from the report's own linear model.</p>
+
+      <figure class="figure-block">
+        <div class="frame">
+          <img src="../assets/img/vehicle/integrator-audit.png" alt="Lateral speed over time for the exact model and for the original code's RK4 and Euler integrators. The as-written RK4 drifts away from the exact model." loading="lazy">
+          <figcaption>Lateral speed from the original code's RK4 (red) against the exact model (black). The as-written RK4 solves x′ = (4/3) f(x), so it is less accurate than Euler.</figcaption>
+        </div>
+      </figure>
+    </div>
+  </section>
+
+  <section class="section section--alt">
+    <div class="wrap prose">
+      <h2>Friction sets the limit</h2>
+      <p>A tire can only produce so much lateral force. With this tire model, the steady lateral acceleration on dry asphalt is about 0.57 g at 30 to 90 km/h, and on summer ice it is close to zero. The report's claim that 1 g is reached at 97 km/h is not achievable on dry asphalt with this tire.</p>
+
+      <figure class="figure-block">
+        <div class="frame">
+          <img src="../assets/img/vehicle/friction-limit.png" alt="Steady lateral acceleration limit at 60 km/h plotted against friction. The tire-model limit stays below the point-mass limit at every friction level." loading="lazy">
+          <figcaption>The steady lateral limit at 60 km/h (red) against friction. The point-mass limit μg is dashed, and the tire limit stays below it at every friction level.</figcaption>
+        </div>
+      </figure>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap prose">
+      <h2>Crosswinds and aerodynamics</h2>
+      <p>At 100 km/h, drag is about 312 N and the total road load is 13.2 kW, so drag is about 65% of it. A 9 m/s crosswind gust with no driver correction pushes the car 2.2, 3.2 and 4.2 m sideways in 10 s for gusts of 6, 9 and 12 m/s. Drift grows with the distance the centre of pressure sits behind the centre of gravity, which the original report treated as negligible.</p>
+
+      <figure class="figure-block">
+        <div class="frame">
+          <img src="../assets/img/vehicle/crosswind.png" alt="Lateral drift and heading response after a crosswind gust at 100 km/h, for three gust strengths." loading="lazy">
+          <figcaption>Lateral drift and heading response after a crosswind gust at 100 km/h, with no driver correction, for gusts of 6, 9 and 12 m/s.</figcaption>
+        </div>
+      </figure>
+    </div>
+  </section>
+
+  <section class="section section--alt">
+    <div class="wrap prose">
+      <h2>Load transfer and roll</h2>
+      <p>I tested the roll and load-transfer distribution with a 0.02 rad steer step at 80 km/h. Moving load transfer to the front (LLTD from 0.35 to 0.65) reduced the steady yaw gain from 14.6 to 10.0 and added understeer. Roll damping had no visible effect on this slow manoeuvre, but an abrupt 0.4 g input showed it matters for the roll mode itself. The LLTD of 0.5 and roll stiffness of 55 kN·m/rad are assumed values, and I kept them.</p>
+
+      <figure class="figure-block">
+        <div class="frame">
+          <img src="../assets/img/vehicle/roll-lltd.png" alt="Left: roll angle over time for a steer step at 80 km/h. Right: front tire utilisation for three load-transfer distributions." loading="lazy">
+          <figcaption>Left: roll angle to a 0.02 rad steer step at 80 km/h. Right: steady front and rear tire utilisation for three LLTD values. More front load transfer works the front axle harder.</figcaption>
+        </div>
+      </figure>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap prose">
+      <h2>Winter tires depend on the route</h2>
+      <p>Winter tires are not a default choice. On a synthetic Nordic rural route with 64% of its distance on snow or ice, winter tires were 21% faster. On a dry Mediterranean mountain route they were 5% slower, because their lower dry friction (0.80 against 0.85) limits cornering. These routes are seeded illustrations, not measured data.</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Route</th><th class="num">Summer tires (s)</th><th class="num">Winter tires (s)</th><th>Result</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Nordic rural, winter</td><td class="num">437.5</td><td class="num">344.4</td><td>Winter 21.3% faster</td></tr>
+            <tr><td>Nordic rural, spring</td><td class="num">281.8</td><td class="num">281.8</td><td>No difference</td></tr>
+            <tr><td>Mediterranean mountain, dry</td><td class="num">432.6</td><td class="num">455.0</td><td>Winter 5.2% slower</td></tr>
+            <tr><td>Atlantic coast, wet</td><td class="num">217.2</td><td class="num">217.2</td><td>No difference</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <figure class="figure-block">
+        <div class="frame">
+          <img src="../assets/img/vehicle/nordic-route.png" alt="Friction-limited speed profile on the synthetic Nordic rural route in winter, with curvature." loading="lazy">
+          <figcaption>Friction-limited speed profile on the synthetic Nordic rural route in winter. Illustrative only, not measured data.</figcaption>
+        </div>
+      </figure>
+    </div>
+  </section>
+
+  <section class="section section--alt">
+    <div class="wrap prose">
+      <h2>Yaw control</h2>
+      <p>I compared three direct-yaw-moment controllers: PI, PID and LQI. Each one works with a 50 ms actuator lag, and its moment is capped at what the tires can use. The PID controller had the lowest yaw error in all three events. On dry asphalt and on ice it cut the error about four to five times, but on ice sideslip still reached about 50°. A yaw controller cannot create friction, so the real fix on ice is a lower speed.</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Event</th><th class="num">Uncontrolled</th><th class="num">PI</th><th class="num">PID</th><th class="num">LQI</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Dry, μ-split: RMS yaw error (rad/s)</td><td class="num">0.163</td><td class="num">0.041</td><td class="num">0.035</td><td class="num">0.047</td></tr>
+            <tr><td>Dry, μ-split: peak sideslip (°)</td><td class="num">34.6</td><td class="num">12.0</td><td class="num">12.0</td><td class="num">12.5</td></tr>
+            <tr><td>Ice, μ-split: RMS yaw error (rad/s)</td><td class="num">0.195</td><td class="num">0.052</td><td class="num">0.042</td><td class="num">0.064</td></tr>
+            <tr><td>Ice, μ-split: peak sideslip (°)</td><td class="num">64.7</td><td class="num">50.8</td><td class="num">50.5</td><td class="num">46.8</td></tr>
+            <tr><td>Dry, crosswind gust: RMS yaw error (rad/s)</td><td class="num">0.112</td><td class="num">0.039</td><td class="num">0.033</td><td class="num">0.045</td></tr>
+            <tr><td>Dry, crosswind gust: peak sideslip (°)</td><td class="num">21.6</td><td class="num">11.4</td><td class="num">11.3</td><td class="num">11.7</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <figure class="figure-block">
+        <div class="frame">
+          <img src="../assets/img/vehicle/yaw-control.png" alt="Yaw-rate tracking and control moment for PI, PID and LQI controllers on dry and icy surfaces." loading="lazy">
+          <figcaption>Yaw-rate tracking and control moment for PI, PID and LQI on a dry μ-split event (top) and on ice (bottom).</figcaption>
+        </div>
+      </figure>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap prose">
+      <h2>Estimating sideslip and friction</h2>
+      <p>An extended Kalman filter estimates speed, yaw rate and friction from a yaw-rate gyro and a lateral accelerometer. In a steering sweep with a switch from dry asphalt to ice, the EKF tracked the friction change within 1.2 s, and its sideslip RMSE after the switch was 0.21 to 0.23°. A filter with fixed friction had an RMSE of 1.77°.</p>
+      <p>Straight-line driving is the trap. Without steering there is no lateral excitation, so the friction information comes from sensor noise. The plain EKF drifted to a friction estimate of 0.17, and its two-sigma intervals covered the truth only 8% of the time in the dry phase. Gating the friction update on predicted tire slip keeps the estimate at its prior until the tires are actually loaded. This test assumes a perfect model; model mismatch is covered in the Monte Carlo study below.</p>
+
+      <figure class="figure-block">
+        <div class="frame">
+          <img src="../assets/img/vehicle/ekf-friction.png" alt="Sideslip and friction estimates from the plain and gated EKF in a steering sweep and in straight-line driving." loading="lazy">
+          <figcaption>Top: a steering sweep with a dry-to-ice switch, where the EKF tracks sideslip and friction. Bottom: straight-line driving, where the plain filter drifts and the gated filter keeps its prior.</figcaption>
+        </div>
+      </figure>
+    </div>
+  </section>
+
+  <section class="section section--alt">
+    <div class="wrap prose">
+      <h2>Learned friction estimators</h2>
+      <p>I also trained two learned estimators, a small neural network and kernel ridge regression, on 2 s windows of speed, steering, yaw rate and lateral acceleration. Inside the training range both cut the error from 0.24 (a constant guess) to about 0.13. Outside it they fail quietly. With tire stiffness at 70%, both read the tires as about 0.10 less grippy, because a learned model cannot separate stiffness from friction. With low steering excitation the neural network was biased by +0.15.</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Test set</th><th class="num">Constant</th><th class="num">Kernel ridge</th><th class="num">Neural network</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>In-distribution, RMSE</td><td class="num">0.238</td><td class="num">0.132</td><td class="num">0.133</td></tr>
+            <tr><td>Tire stiffness ×0.7, RMSE</td><td class="num">0.241</td><td class="num">0.185</td><td class="num">0.183</td></tr>
+            <tr><td>Tire stiffness ×0.7, bias</td><td class="num">−0.02</td><td class="num">−0.10</td><td class="num">−0.10</td></tr>
+            <tr><td>Low excitation, RMSE</td><td class="num">0.240</td><td class="num">0.274</td><td class="num">0.288</td></tr>
+            <tr><td>Low excitation, bias</td><td class="num">+0.01</td><td class="num">−0.07</td><td class="num">+0.15</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>The conclusion is to report an uncertainty with every learned estimate and gate it on excitation. Where a physics model is available, the EKF is the better choice.</p>
+
+      <figure class="figure-block">
+        <div class="frame">
+          <img src="../assets/img/vehicle/ml-friction.png" alt="Learned friction estimates against true friction on three test sets, with a bar chart of estimator error." loading="lazy">
+          <figcaption>Learned friction estimates against true friction, in-distribution (top left), with tire stiffness ×0.7 (top right) and at low excitation (bottom left). Bottom right: estimator error on each set.</figcaption>
+        </div>
+      </figure>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap prose">
+      <h2>Planning a lane change on ice</h2>
+      <p>I compared a double lane change, a 3.5 m shift with an approximate path (not the ISO geometry), across four controllers: pure pursuit, a nominal MPC that assumes μ = 0.85, a friction-aware MPC and a friction-aware planner. On ice at 60 km/h, the nominal MPC commanded a peak lateral acceleration of 0.14 g and overshot to 6.7 m. The planner stretched the lane change so the peak stayed near 0.10 g, half of μg, and kept the error to 1.7 m.</p>
+      <p>On dry asphalt at 80 km/h, friction awareness changes nothing, because the friction limit is never reached. On ice, sideslip is the binding constraint. No ice variant finished the lane change within 1 m, so the next step is a robust MPC with a sideslip margin.</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Scenario (max error, m)</th><th class="num">Pure pursuit</th><th class="num">Nominal MPC</th><th class="num">Friction-aware MPC</th><th class="num">Friction-aware planner</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Dry, 60 km/h</td><td class="num">2.10</td><td class="num">0.31</td><td class="num">0.31</td><td class="num">0.31</td></tr>
+            <tr><td>Dry, 80 km/h</td><td class="num">3.88</td><td class="num">0.53</td><td class="num">0.53</td><td class="num">0.43</td></tr>
+            <tr class="highlight"><td>Ice, 60 km/h</td><td class="num">5.58</td><td class="num">6.73</td><td class="num">4.26</td><td class="num">1.70</td></tr>
+            <tr><td>Ice, 80 km/h</td><td class="num">4.81</td><td class="num">4.46</td><td class="num">3.68</td><td class="num">2.07</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <figure class="figure-block">
+        <div class="frame">
+          <img src="../assets/img/vehicle/lane-change.png" alt="Double lane change paths on dry and icy surfaces, and the lateral shift each controller achieved." loading="lazy">
+          <figcaption>Left: lane-change paths on dry and ice. Right: lateral shift achieved by each controller against the 3.5 m target.</figcaption>
+        </div>
+      </figure>
+    </div>
+  </section>
+
+  <section class="section section--alt">
+    <div class="wrap prose">
+      <h2>How robust is the stability result?</h2>
+      <p>The report's stability result depends on parameters that vary in practice. I drew 120 joint samples of mass, stiffness, centre-of-gravity position, friction and tire parameters, each within a stated range. 62 of the 120 understeered, so they have no critical speed. Of the 58 that oversteered, the mean critical speed was 107 km/h. A 20% error in front stiffness alone moves the critical speed to 75 km/h, so the original report's stable-at-228 km/h should be read as nominal only.</p>
+      <p>On ice, front and rear stiffness have the largest effect on the limit, and ice friction moves it from 0.07 to 0.14 g.</p>
+
+      <figure class="figure-block">
+        <div class="frame">
+          <img src="../assets/img/vehicle/monte-carlo.png" alt="Histograms of critical speed and lateral limits from 120 random parameter draws, with a tornado chart of the ice limit's sensitivity." loading="lazy">
+          <figcaption>Histograms from 120 random parameter draws: critical speed, the dry limit at 80 km/h and the ice limit at 60 km/h. Bottom right: a tornado chart of the ice limit's sensitivity.</figcaption>
+        </div>
+      </figure>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap prose">
+      <h2>Limitations and next steps</h2>
+      <h3>Limitations</h3>
+      <ul>
+        <li>The tire model uses assumed coefficients and a fixed reference load. Its load sensitivity is the main unknown.</li>
+        <li>The EKF is tested with a perfect model. Model mismatch is only sampled in the Monte Carlo study.</li>
+        <li>The MPC uses the true friction value, and the EKF is not yet connected to it.</li>
+        <li>No measured data was used. Routes, friction values and race-car parameters are assumptions.</li>
+        <li>The literature references listed in the repository have not been checked against the full text.</li>
+      </ul>
+      <h3>Next steps</h3>
+      <ul>
+        <li>Speed planning with a longitudinal model, so the planner can slow down instead of stretching the path.</li>
+        <li>A robust or tube MPC with a sideslip margin, to close the ice gap.</li>
+        <li>Connecting the EKF friction estimate to the MPC and yaw controllers.</li>
+        <li>Active suspension and tire temperature, which are named in the report but not modelled.</li>
+      </ul>
+
+      <div class="credit">
+        Started as the ME 303 course project at the University of Waterloo. The revised study, scripts, figures and research report are in the <a href="https://github.com/vik3shio/Vehicle-Dynamics-Model" target="_blank" rel="noopener">public repository</a>.
+      </div>
+
+      <nav class="next-links" aria-label="Project navigation">
+        <a class="textlink" href="joint-torque-ml.html">Previous: neural torque estimator</a>
+        <a class="textlink" href="hospital-vln.html">Next: hospital navigation in Isaac Sim</a>
+      </nav>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <span>© 2026 Vikesh Mistry</span>
+    <span><a href="../index.html">Home</a> · <a href="../about.html">About</a> · <a href="../index.html#contact">Contact</a></span>
+  </div>
+</footer>
+
+</body>
+</html>

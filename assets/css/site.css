@@ -56,6 +56,8 @@ code, .mono { font-family: var(--font-mono); font-size: 0.92em; }
 .section { padding: clamp(56px, 9vw, 104px) 0; }
 .section--tight { padding: clamp(40px, 6vw, 64px) 0; }
 .section--alt { background: var(--card); border-block: 1px solid var(--line); }
+.project .section { padding-block: clamp(24px, 3.5vw, 40px); }
+.project .page-hero { padding-bottom: clamp(16px, 3vw, 28px); }
 
 .eyebrow {
   font-family: var(--font-mono);
