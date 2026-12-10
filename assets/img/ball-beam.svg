@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300" role="img" aria-labelledby="bbTitle bbDesc">
+  <title id="bbTitle">Ball and beam apparatus schematic</title>
+  <desc id="bbDesc">A beam pivots at its left end. A DC motor drives a lever arm that tilts the right side. A ball rolls along the beam. The motor voltage is the input; the gear angle and ball position are the outputs.</desc>
+  <!-- support -->
+  <path d="M96 206 L76 246 L116 246 Z" fill="#15171a"/>
+  <rect x="58" y="246" width="76" height="6" rx="2" fill="#15171a"/>
+  <!-- beam (rotated about the pivot) -->
+  <g transform="rotate(-6 96 206)">
+    <rect x="96" y="200" width="470" height="12" rx="6" fill="#3b4046"/>
+    <line x1="210" y1="196" x2="210" y2="170" stroke="#1f5f4a" stroke-width="1.5" stroke-dasharray="3 3"/>
+    <line x1="350" y1="196" x2="350" y2="170" stroke="#1f5f4a" stroke-width="1.5" stroke-dasharray="3 3"/>
+    <text x="210" y="164" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="13" fill="#1f5f4a">A</text>
+    <text x="350" y="164" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="13" fill="#1f5f4a">B</text>
+    <circle cx="300" cy="186" r="13" fill="#1f5f4a"/>
+    <circle cx="296" cy="182" r="3.5" fill="#ffffff" opacity="0.55"/>
+  </g>
+  <!-- pivot label -->
+  <text x="62" y="204" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="12" fill="#666b72">pivot</text>
+  <!-- lever arm and motor -->
+  <line x1="520" y1="172" x2="560" y2="236" stroke="#15171a" stroke-width="6" stroke-linecap="round"/>
+  <rect x="536" y="236" width="64" height="40" rx="8" fill="#15171a"/>
+  <circle cx="560" cy="236" r="7" fill="#f6f5f1" stroke="#15171a" stroke-width="3"/>
+  <text x="568" y="292" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="12" fill="#666b72">DC motor</text>
+  <text x="604" y="218" font-family="IBM Plex Mono, monospace" font-size="14" fill="#15171a">θ</text>
+  <!-- input arrow: motor voltage -->
+  <line x1="630" y1="256" x2="604" y2="256" stroke="#666b72" stroke-width="2"/>
+  <path d="M602 256 L610 251 L610 261 Z" fill="#666b72"/>
+  <!-- ball position dimension -->
+  <line x1="96" y1="274" x2="300" y2="274" stroke="#666b72" stroke-width="1.5"/>
+  <line x1="96" y1="268" x2="96" y2="280" stroke="#666b72" stroke-width="1.5"/>
+  <line x1="300" y1="268" x2="300" y2="280" stroke="#666b72" stroke-width="1.5"/>
+  <text x="198" y="290" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="12" fill="#666b72">y  ball position</text>
+</svg>

@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vikesh Mistry | Mechanical Engineering: Controls, Robotics and ML</title>
+  <meta name="description" content="Vikesh Mistry, mechanical engineering student at the University of Waterloo. Control systems, robotics, machine learning for robot dynamics, and simulation work in Isaac Sim.">
+  <meta property="og:title" content="Vikesh Mistry | Controls, Robotics and ML">
+  <meta property="og:description" content="Ball-and-beam control from P to PID, joint-torque machine learning, and hospital navigation in Isaac Sim.">
+  <meta name="theme-color" content="#f6f5f1">
+  <link rel="icon" href="assets/img/turtle.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/site.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="index.html">Vikesh Mistry</a>
+    <nav class="nav" aria-label="Main">
+      <a href="#projects">Projects</a>
+      <a href="#about">About</a>
+      <a href="#contact">Contact</a>
+      <a class="nav-cta" href="assets/files/Vikesh-Mistry-Resume.pdf">Résumé</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="wrap">
+      <p class="eyebrow">Mechanical engineering · University of Waterloo</p>
+      <h1>I design control systems and robots that have to work on real hardware.</h1>
+      <p class="lede">I'm a fourth-year mechanical engineering student focused on control, robotics and learning-based models. I like taking an idea from equations to simulation to a physical rig, then writing up what actually happened.</p>
+      <div class="hero-actions">
+        <a class="btn btn--solid" href="#projects">See the projects</a>
+        <a class="btn" href="assets/files/Vikesh-Mistry-Resume.pdf">Download résumé</a>
+        <a class="btn" href="https://www.linkedin.com/in/vj-mistry/" target="_blank" rel="noopener">LinkedIn ↗</a>
+      </div>
+      <div class="hero-meta">
+        <div><strong>Focus</strong>Control systems · Robotics · Machine learning</div>
+        <div><strong>Currently</strong>Language-guided navigation in a simulated hospital</div>
+        <div><strong>Based</strong>Waterloo, Ontario</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FEATURED -->
+  <section class="section section--tight" aria-labelledby="featured-title">
+    <div class="wrap">
+      <p class="eyebrow">Featured work</p>
+      <h2 id="featured-title" class="sr-only">Featured projects</h2>
+
+      <!-- Ball & beam -->
+      <article class="feature">
+        <div>
+          <ul class="tags">
+            <li class="tag">Control systems</li>
+            <li class="tag">Digital control</li>
+            <li class="tag">Arduino</li>
+          </ul>
+          <h3>Ball &amp; beam: from P control to a digital PID-type controller</h3>
+          <p>A DC motor tilts a beam so a ball can be moved between two set points. I modelled the motor, stabilized an inner angle loop, then designed the outer ball-position controller in steps: proportional, then integral action, then a PID-type structure with anti-windup and stiction compensation. Designed in continuous time, discretized, and run on the Arduino.</p>
+          <div class="link-row">
+            <a class="textlink" href="projects/ball-and-beam.html">Read the walkthrough</a>
+          </div>
+        </div>
+        <figure class="figure">
+          <img src="assets/img/ball-beam.svg" alt="Schematic of a ball and beam: a motor-driven lever tilts a beam pivoted at the left, and the ball rolls along it." width="640" height="300" loading="lazy">
+          <figcaption>Apparatus schematic (MTE 484 Ball &amp; Beam lab).</figcaption>
+        </figure>
+      </article>
+
+      <!-- Joint torque ML -->
+      <article class="feature">
+        <figure class="figure">
+          <div class="bars" role="img" aria-label="Test RMSE by model: neural network 5.25, random forest 5.39, linear regression 5.57, Lasso 5.58, kNN 8.09, inertia-only 13.61, mean predictor 15.60 N·m.">
+            <div class="bar-row best"><span class="label">Neural network</span><span class="track"><span class="fill" style="width:33.6%"></span></span><span class="val">5.25</span></div>
+            <div class="bar-row"><span class="label">Random forest</span><span class="track"><span class="fill" style="width:34.5%"></span></span><span class="val">5.39</span></div>
+            <div class="bar-row"><span class="label">Linear regression</span><span class="track"><span class="fill" style="width:35.6%"></span></span><span class="val">5.57</span></div>
+            <div class="bar-row"><span class="label">kNN (k=20)</span><span class="track"><span class="fill" style="width:51.8%"></span></span><span class="val">8.09</span></div>
+            <div class="bar-row"><span class="label">Mean predictor</span><span class="track"><span class="fill" style="width:100%"></span></span><span class="val">15.60</span></div>
+          </div>
+          <figcaption>Test-block RMSE (N·m), joint 1 torque. Lower is better.</figcaption>
+        </figure>
+        <div>
+          <ul class="tags">
+            <li class="tag">Machine learning</li>
+            <li class="tag">Regression</li>
+            <li class="tag">Robot dynamics</li>
+          </ul>
+          <h3>Predicting robot-arm joint torque from motion</h3>
+          <p>I worked with two teammates to train linear, kNN, random-forest and neural-network models on the public SARCOS arm dataset. Each model predicts one joint's torque from measured position, velocity and acceleration. A time-ordered split and a sealed test block kept the evaluation honest. The best small, regularized network reached a 5.25 N·m test RMSE, a 66% reduction over always predicting the mean.</p>
+          <div class="link-row">
+            <a class="textlink" href="projects/joint-torque-ml.html">Read the study</a>
+          </div>
+        </div>
+      </article>
+
+      <!-- Hospital VLN -->
+      <article class="feature">
+        <div>
+          <ul class="tags">
+            <li class="tag">Isaac Sim</li>
+            <li class="tag">Vision-language navigation</li>
+            <li class="tag">Nav2 · ROS 2</li>
+          </ul>
+          <h3>Hospital navigation in Isaac Sim with language-guided robots</h3>
+          <p>I built much of a hyperrealistic hospital scene in NVIDIA Isaac Sim: wards, a pharmacy, reception, wheelchairs, and moving staff and patients. On top of a team stack that pairs a vision-language model with Nav2, I'm setting up a head-to-head comparison of vision-language navigation models (OmniNav, DualVLN and StreamVLN) for crowded corridors.</p>
+          <div class="link-row">
+            <a class="textlink" href="projects/hospital-vln.html">See the environment and the comparison</a>
+          </div>
+        </div>
+        <figure class="figure">
+          <img src="assets/img/hospital-scene.jpg" alt="Simulated hospital ward rendered in Isaac Sim with staff and patients in the corridor." width="1200" height="800" loading="lazy">
+          <figcaption>Simulated hospital ward, Isaac Sim.</figcaption>
+        </figure>
+      </article>
+    </div>
+  </section>
+
+  <!-- ALL PROJECTS -->
+  <section id="projects" class="section section--alt" aria-labelledby="projects-title">
+    <div class="wrap">
+      <p class="eyebrow">Projects</p>
+      <h2 id="projects-title">Projects, grouped by discipline.</h2>
+      <p class="lede" style="margin-bottom:28px;">Filter by discipline. Each card links to a full write-up where one exists.</p>
+
+      <div class="chips" role="group" aria-label="Filter projects">
+        <button class="chip" type="button" data-filter="all" aria-pressed="true">All</button>
+        <button class="chip" type="button" data-filter="controls" aria-pressed="false">Controls</button>
+        <button class="chip" type="button" data-filter="robotics" aria-pressed="false">Robotics</button>
+        <button class="chip" type="button" data-filter="ml" aria-pressed="false">Machine learning</button>
+        <button class="chip" type="button" data-filter="sim" aria-pressed="false">Simulation</button>
+        <button class="chip" type="button" data-filter="design" aria-pressed="false">Design</button>
+      </div>
+
+      <div class="grid">
+        <article class="card" data-tags="controls robotics">
+          <ul class="tags"><li class="tag">MTE 484</li></ul>
+          <h3>Ball &amp; beam control</h3>
+          <p>Motor modelling, stiction compensation, continuous-to-digital controller design, and a PID-type outer loop with anti-windup.</p>
+          <div class="card-foot"><a href="projects/ball-and-beam.html">Read the walkthrough</a></div>
+        </article>
+
+        <article class="card" data-tags="ml robotics">
+          <ul class="tags"><li class="tag">ME 597 · team project</li></ul>
+          <h3>Joint torque with machine learning</h3>
+          <p>Linear regression, kNN, random forest and a neural network for robot-arm torque on the SARCOS dataset, evaluated on unseen motion.</p>
+          <div class="card-foot"><a href="projects/joint-torque-ml.html">Read the study</a></div>
+        </article>
+
+        <article class="card" data-tags="sim ml robotics">
+          <ul class="tags"><li class="tag">In progress</li></ul>
+          <h3>Hospital VLN in Isaac Sim</h3>
+          <p>A hyperrealistic hospital scene and a planned comparison of OmniNav, DualVLN and StreamVLN on a mobile robot.</p>
+          <div class="card-foot"><a href="projects/hospital-vln.html">See the environment</a></div>
+        </article>
+
+        <article class="card" data-tags="robotics design">
+          <ul class="tags"><li class="tag">ME 380 · group project</li></ul>
+          <h3>4-DOF robotic arm</h3>
+          <p>A lightweight four-joint arm with a 1:25 planetary gearbox and a gear-driven claw. About 1.3 kg and roughly $150 to build.</p>
+          <div class="card-foot"><a href="projects/robot-arm-4dof.html">View the project</a></div>
+        </article>
+
+        <article class="card" data-tags="design">
+          <ul class="tags"><li class="tag">FuseRing internship</li></ul>
+          <h3>Dynamic welding chamber</h3>
+          <p>Designed, simulated and fabricated an enclosure that keeps oxygen out of the weld zone to prevent oxidation.</p>
+          <div class="card-foot"><a href="projects/welding-chamber.html">View the project</a></div>
+        </article>
+
+        <article class="card card--static" data-tags="controls design">
+          <ul class="tags"><li class="tag tag--neutral">Design team</li></ul>
+          <h3>Wind turbine yaw control</h3>
+          <p>Yaw control system developed for the University of Waterloo wind turbine design team.</p>
+          <div class="card-foot">Design team project</div>
+        </article>
+
+        <article class="card card--static" data-tags="sim">
+          <ul class="tags"><li class="tag tag--neutral">ME 303</li></ul>
+          <h3>Vehicle dynamics simulation</h3>
+          <p>A two-degree-of-freedom car model solved in MATLAB with Euler's method and fourth-order Runge-Kutta.</p>
+          <div class="card-foot">Course project</div>
+        </article>
+
+        <article class="card card--static" data-tags="design">
+          <ul class="tags"><li class="tag tag--neutral">ME 230</li></ul>
+          <h3>Dumbbell FEA and redesign</h3>
+          <p>Diagnosed pitting corrosion on a knurled dumbbell and redesigned it as an injection-molded part from recycled plastic, checked with SolidWorks simulation.</p>
+          <div class="card-foot">Course project</div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ABOUT -->
+  <section id="about" class="section" aria-labelledby="about-title">
+    <div class="wrap about-grid">
+      <div>
+        <p class="eyebrow">About</p>
+        <h2 id="about-title">Hi, I'm Vik.</h2>
+        <p>My interest in aerospace and automotive engineering led me to mechanical engineering, where I can build applied thinking, collaboration and design skills. I work both independently and in teams, and I bring internship and design-team experience to new problems.</p>
+        <p>Outside of engineering I play volleyball and basketball, rock climb, snowboard, camp and cook. <a href="about.html" class="textlink">More about me</a></p>
+      </div>
+      <div>
+        <ul class="facts">
+          <li><span>Study</span><span>Mechanical engineering, University of Waterloo (4th year)</span></li>
+          <li><span>Robotics</span><span>Gearboxes, end effectors, joint dynamics, mobile robots</span></li>
+          <li><span>Control</span><span>PID and state-space design, discrete implementation on microcontrollers</span></li>
+          <li><span>Learning</span><span>Regression and neural models for dynamics; simulation-based navigation</span></li>
+          <li><span>Making</span><span>Welding, FDM 3D printing, SolidWorks, MATLAB and Simulink</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- CONTACT -->
+  <section id="contact" class="contact" aria-labelledby="contact-title">
+    <div class="wrap">
+      <div class="turtle">
+        <img src="assets/img/turtle.svg" alt="" width="240" height="170">
+      </div>
+      <h2 id="contact-title">Vikesh Mistry</h2>
+      <nav class="links" aria-label="Contact links">
+        <a href="https://www.linkedin.com/in/vj-mistry/" target="_blank" rel="noopener">LinkedIn ↗</a>
+        <span class="sep">/</span>
+        <a href="https://github.com/vik3shio" target="_blank" rel="noopener">GitHub ↗</a>
+        <span class="sep">/</span>
+        <a href="assets/files/Vikesh-Mistry-Resume.pdf">Résumé</a>
+      </nav>
+      <p class="note">Happy to talk about controls, robot learning or simulation work.</p>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <span>© 2026 Vikesh Mistry</span>
+    <span>Plain HTML, CSS and JavaScript</span>
+  </div>
+</footer>
+
+<script src="assets/js/main.js"></script>
+</body>
+</html>

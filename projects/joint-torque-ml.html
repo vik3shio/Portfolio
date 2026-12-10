@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Joint Torque with Machine Learning | Vikesh Mistry</title>
+  <meta name="description" content="Predicting robot-arm joint torque from motion with linear regression, kNN, random forest and a neural network, evaluated on a time-ordered held-out test block.">
+  <meta name="theme-color" content="#f6f5f1">
+  <link rel="icon" href="../assets/img/turtle.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../index.html">Vikesh Mistry</a>
+    <nav class="nav" aria-label="Main">
+      <a href="../index.html#projects">Projects</a>
+      <a href="../about.html">About</a>
+      <a href="../index.html#contact">Contact</a>
+      <a class="nav-cta" href="../assets/files/Vikesh-Mistry-Resume.pdf">Résumé</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+  <section class="page-hero">
+    <div class="wrap">
+      <a class="back" href="../index.html#projects">← All projects</a>
+      <p class="eyebrow">ME 597 · Machine Learning for Robotics · Fall 2026</p>
+      <h1>Predicting robot-arm joint torque from motion</h1>
+      <p class="lede">A robot arm's joint torque depends on its position, velocity and acceleration in ways that are hard to model by hand. We trained models to learn that mapping directly from recorded data, then tested them on motion they had never seen.</p>
+      <div class="meta">
+        <span><strong>Team</strong> Tasi Dzikiti, Abeiku Darkwa, Vikesh Mistry</span>
+        <span><strong>Data</strong> SARCOS 7-DOF arm, 44,484 recorded instants</span>
+        <span><strong>Tools</strong> Python, NumPy, pandas, scikit-learn</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--tight">
+    <div class="wrap prose">
+      <h2>The question</h2>
+      <p>Static torque calculations ignore inertial effects and joint interactions, which dominate during motion. The full rigid-body equation of motion for a serial arm is:</p>
+      <div class="equation">τ = M(q)·q̈ + C(q, q̇)·q̇ + g(q) + τ_f(q̇)</div>
+      <p>Here M(q) is the mass matrix, C(q, q̇)q̇ holds the Coriolis and centrifugal terms, g(q) is gravity and τ_f is friction. Evaluating this needs each link's mass, inertia and geometry, and the SARCOS arm does not publish those, while friction and gear effects are hard to model. So we treated the mapping as a supervised regression problem:</p>
+      <p>Given 21 measured inputs, the 7 joint positions q, velocities q̇ and accelerations q̈, predict the torque at joint 1 (τ₁). Labels come straight from the sensors, so no manual labelling was needed.</p>
+
+      <div class="callout">
+        <p><strong>Why accuracy on unseen motion matters:</strong> a model that memorizes its training data looks good on a random split, because neighbouring rows of a trajectory are nearly identical. A robot needs to predict torque for motions it has not performed before, so we split the data by time and kept the last stretch as a sealed test block.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--alt">
+    <div class="wrap prose">
+      <h2>How the evaluation was set up</h2>
+      <ul>
+        <li><strong>Split by time.</strong> The 44,484 training rows were divided in recorded order: the first 70% for training (31,138 rows), the next 15% for validation (6,673) and the last 15% for testing (6,673). Nothing was shuffled.</li>
+        <li><strong>Standardize from training data only.</strong> Positions, velocities and accelerations differ in scale by more than two orders of magnitude, so each input was standardized using training-block statistics, and those statistics were applied unchanged to the held-out blocks.</li>
+        <li><strong>Tune on validation, score once on test.</strong> Each model's settings were chosen on the validation block. The selected settings were then refit on training plus validation (37,811 rows) and scored exactly once on the test block.</li>
+        <li><strong>Check the supplied test file.</strong> Before using the file provided with the dataset, we compared each of its rows with its nearest training row. About 70% had an exact copy in the training data, so a model could score well there by memorizing. We used the time-ordered block instead and flagged the supplied file's results as optimistic.</li>
+        <li><strong>Report two errors.</strong> RMSE is the primary metric because it penalizes the large torque spikes. MAE is reported alongside as a measure of typical error. Fit time and prediction time per sample were also recorded, since an inverse-dynamics model has to run inside a control loop.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap prose">
+      <h2>The models, briefly</h2>
+      <p>We compared models of increasing complexity on the same inputs, so any difference in accuracy comes from the model rather than the data.</p>
+
+      <div class="two-col">
+        <div>
+          <h4>Linear regression</h4>
+          <p>Predicts torque as a weighted sum of the standardized inputs plus a bias, with weights chosen to minimize squared error. It is fast and easy to interpret, and it captures the dominant linear relationship between acceleration and torque. Ridge and Lasso add a penalty on the weights. Lasso can drive uninformative weights exactly to zero, which makes it a feature-selection tool.</p>
+        </div>
+        <div>
+          <h4>k-nearest neighbours (kNN)</h4>
+          <p>Predicts the average torque of the k training rows closest to the query, here with inverse-distance weighting. There is no real training step, but the method can only reproduce torques it has already seen. It cannot extend a trend beyond the training data.</p>
+        </div>
+        <div>
+          <h4>Random forest</h4>
+          <p>Averages 200 regression trees, each grown on a bootstrap resample with a random subset of inputs considered at each split. Each leaf predicts a constant, so the forest approximates a smooth trend as a staircase, and like kNN it cannot extrapolate beyond the torques seen in training.</p>
+        </div>
+        <div>
+          <h4>Feedforward neural network</h4>
+          <p>Layers of weighted sums passed through ReLU units, trained with backpropagation and the Adam optimizer. An L2 penalty α controls how strongly weights are shrunk to limit overfitting. Larger networks with weak penalties overfit. The selected network was small (two hidden layers of 16 units) with a strong penalty.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--alt">
+    <div class="wrap prose">
+      <h2>Results</h2>
+      <p>Every number below is on the sealed test block, after refitting on training plus validation. Results are sorted by test RMSE.</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Model</th><th class="num">Test RMSE (N·m)</th><th class="num">Test MAE (N·m)</th><th class="num">Fit time (s)</th><th class="num">Predict (µs / sample)</th></tr>
+          </thead>
+          <tbody>
+            <tr class="highlight"><td>Neural network (2×16, α = 100)</td><td class="num">5.25</td><td class="num">3.81</td><td class="num">9.2</td><td class="num">0.33</td></tr>
+            <tr><td>Random forest (200 trees)</td><td class="num">5.39</td><td class="num">4.08</td><td class="num">319.2</td><td class="num">67.3</td></tr>
+            <tr><td>Linear regression</td><td class="num">5.57</td><td class="num">4.01</td><td class="num">&lt; 0.1</td><td class="num">0.11</td></tr>
+            <tr><td>Lasso (α = 0.1)</td><td class="num">5.58</td><td class="num">4.04</td><td class="num">0.1</td><td class="num">0.09</td></tr>
+            <tr><td>kNN (k = 20, distance-weighted)</td><td class="num">8.09</td><td class="num">6.15</td><td class="num">&lt; 0.1</td><td class="num">230.7</td></tr>
+            <tr><td>Inertia-only (q̈₁ alone)</td><td class="num">13.61</td><td class="num">10.49</td><td class="num">&lt; 0.1</td><td class="num">0.08</td></tr>
+            <tr><td>Mean predictor</td><td class="num">15.60</td><td class="num">11.84</td><td class="num">–</td><td class="num">–</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>The neural network was the most accurate model on the test block. It reduced RMSE by 66% relative to the mean predictor and by about 6% relative to linear regression. Its validation RMSE was 4.26 N·m, against 4.62 for linear regression.</p>
+
+      <h3>Which motion measurements matter</h3>
+      <p>We retrained each selected model on three nested input groups. The table shows validation RMSE (N·m); the mean predictor scores 16.09.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Inputs</th><th class="num">Linear</th><th class="num">kNN</th><th class="num">Random forest</th><th class="num">Neural network</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Positions only (7)</td><td class="num">19.46</td><td class="num">18.03</td><td class="num">20.03</td><td class="num">20.02</td></tr>
+            <tr><td>Positions + velocities (14)</td><td class="num">19.30</td><td class="num">15.55</td><td class="num">15.09</td><td class="num">17.97</td></tr>
+            <tr class="highlight"><td>All 21 inputs</td><td class="num">4.62</td><td class="num">9.04</td><td class="num">5.77</td><td class="num">4.26</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <ul>
+        <li><strong>Accelerations are the key input.</strong> Positions alone do worse than predicting the mean, for every model.</li>
+        <li><strong>Velocities help the non-linear models.</strong> They reduce error for the random forest and kNN, but barely help linear regression, consistent with their quadratic effect on torque.</li>
+        <li><strong>Joint 1's own acceleration dominates.</strong> Lasso kept 16 of 21 inputs at its chosen penalty, zeroing four velocities and one acceleration with no loss in accuracy.</li>
+      </ul>
+
+      <h3>Where each model struggles</h3>
+      <p>Test rows were split into the 10% with the largest torque magnitude and the remaining 90%. The neural network had the lowest error on the typical rows, and the random forest had the lowest error on the peaks. Every model under-predicted the size of the peaks, which is where most of the remaining error sits.</p>
+      <p>Test rows were also ranked by how familiar they were, measured as the distance to the nearest training row. kNN's error rose fastest as the motion became less familiar: its RMSE on the least familiar fifth was 12.02 N·m, against 4.98 N·m on the most familiar. The network's small advantage over linear regression shrank on unfamiliar motion, which fits a ReLU network behaving almost linearly outside its training data.</p>
+
+      <div class="callout">
+        <p><strong>Main takeaway:</strong> the simplest physically motivated model captured most of the gain, and the neural network added a further 6% only once it was made small and strongly regularized. Local, copy-the-neighbour methods were the least suited to motion that differs from the training data.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap prose">
+      <h2>What I'd do next</h2>
+      <ol>
+        <li><strong>Hybrid models.</strong> Train a non-linear model on the residuals of a linear or rigid-body model, to combine the linear inertial trend with the curved velocity effects it misses.</li>
+        <li><strong>All seven joints.</strong> Extend beyond joint 1, with separate models or one multi-output network, to see whether the conclusions hold for the wrist joints.</li>
+        <li><strong>More robust error bars.</strong> Repeat the evaluation over several time-ordered folds and random seeds, so the small differences between models come with confidence intervals.</li>
+        <li><strong>Closed-loop testing.</strong> Offline prediction error is not the end goal. The real test is tracking error when the model is used as a feedforward term in a controller.</li>
+      </ol>
+
+      <div class="credit">
+        Team project for ME 597, University of Waterloo, Fall 2026. The analysis and write-up were a team effort with Tasi Dzikiti and Abeiku Darkwa; the full report and notebooks are kept in the team repository.
+      </div>
+
+      <nav class="next-links" aria-label="Next project">
+        <a class="textlink" href="ball-and-beam.html">Previous: ball &amp; beam control</a>
+        <a class="textlink" href="hospital-vln.html">Next: hospital navigation in Isaac Sim</a>
+      </nav>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <span>© 2026 Vikesh Mistry</span>
+    <span><a href="../index.html">Home</a> · <a href="../about.html">About</a> · <a href="../index.html#contact">Contact</a></span>
+  </div>
+</footer>
+
+</body>
+</html>

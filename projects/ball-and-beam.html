@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ball &amp; Beam Control | Vikesh Mistry</title>
+  <meta name="description" content="A step-by-step walkthrough of a ball-and-beam controller: motor modelling, proportional inner loop, integral action, PID-type outer loop, discretization and anti-windup.">
+  <meta name="theme-color" content="#f6f5f1">
+  <link rel="icon" href="../assets/img/turtle.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../index.html">Vikesh Mistry</a>
+    <nav class="nav" aria-label="Main">
+      <a href="../index.html#projects">Projects</a>
+      <a href="../about.html">About</a>
+      <a href="../index.html#contact">Contact</a>
+      <a class="nav-cta" href="../assets/files/Vikesh-Mistry-Resume.pdf">Résumé</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+  <section class="page-hero">
+    <div class="wrap">
+      <a class="back" href="../index.html#projects">← All projects</a>
+      <p class="eyebrow">MTE 484 · Digital Control Systems · Fall 2026</p>
+      <h1>Ball &amp; beam: from a motor model to a digital PID-type controller</h1>
+      <p class="lede">A ball on a tilting beam looks simple, but it is a double integrator: the ball accelerates in proportion to the beam angle. Position control therefore needs damping and integral action, and the apparatus adds friction and saturation on top. This page walks through how I built the controller up one stage at a time.</p>
+      <div class="meta">
+        <span><strong>Course</strong> MTE 484, University of Waterloo</span>
+        <span><strong>Work</strong> Lab project with a partner</span>
+        <span><strong>Tools</strong> MATLAB / Simulink, Arduino C++, serial logging</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--tight">
+    <div class="wrap prose">
+      <h2>The system</h2>
+      <p>A DC motor drives a lever arm that raises or lowers the right end of a beam. The left end is pivoted. A resistive-film potentiometer built into the beam measures the ball's position, and a separate sensor measures the motor's gear angle. The motor voltage is the only input. The two measured outputs are the ball position and the gear angle.</p>
+      <p>The task is to move the ball back and forth between two set points on the beam, under three specifications: zero steady-state error, a 2% settling time of no more than 7 seconds, and overshoot below 45%.</p>
+
+      <figure class="figure-block">
+        <div class="frame">
+          <img src="../assets/img/ball-beam.svg" alt="Schematic of the ball and beam: a DC motor and lever arm tilt a beam that pivots at the left end, with the ball position measured along the beam." width="640" height="300" loading="lazy">
+          <figcaption>Schematic of the apparatus. The beam pivots at the left end. The motor voltage is the input; the gear angle θ and ball position y are the outputs.</figcaption>
+        </div>
+      </figure>
+
+      <h3>Why integral action is needed</h3>
+      <p>For a solid ball rolling without slipping, the acceleration along the beam is set by the beam angle:</p>
+      <div class="equation">a = (5/7) · g · sin θ</div>
+      <p>Position is the double integral of acceleration, so the outer loop is a double integrator. A controller with only proportional action can settle the ball near its target, but any constant offset in the angle needed to hold it there shows up as position error. Integral action removes that error. The physics explains the rest of the design: the controller needs derivative-like action to add damping, and integral action to remove steady-state error.</p>
+
+      <div class="callout">
+        <p><strong>The approach in one line:</strong> design the controller in continuous time, verify it in simulation, discretize it, then run the discrete version on the Arduino. The course calls this the emulation approach.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--alt">
+    <div class="wrap">
+      <h2>The progression</h2>
+      <p class="lede" style="margin-bottom:34px;">Each stage fixed a specific problem left by the one before it. The lab required each step to be documented and justified.</p>
+
+      <ol class="stages">
+        <li class="stage">
+          <span class="num">01</span>
+          <div>
+            <span class="when">Lab 1 · Motor plant</span>
+            <h3>Model the motor from step responses</h3>
+            <p>I ran step-response experiments on the motor and fit a model of its angle response. Before any feedback was closed, I measured static friction (stiction) directly. A small voltage is needed just to get the motor moving, and the dead zone is not symmetric, so I measured an offset for each direction and compensated for it in firmware.</p>
+            <p>Why it mattered: without stiction compensation, the small corrections the outer loop asks for simply do nothing.</p>
+          </div>
+        </li>
+
+        <li class="stage">
+          <span class="num">02</span>
+          <div>
+            <span class="when">Lab 1 → 2 · Inner loop, proportional</span>
+            <h3>Start with proportional control of the gear angle</h3>
+            <p>The inner loop drives the gear angle to a commanded value. I first tried proportional gains high enough to produce a clear overshoot. That showed the loop was working and gave a sense of the gain range. I then backed off to a gain with good damping. The gear angle is saturated so the beam can never exceed its safe range, and the saturator sits outside the feedback path so the controller only sees linear signals.</p>
+          </div>
+        </li>
+
+        <li class="stage">
+          <span class="num">03</span>
+          <div>
+            <span class="when">Lab 2 · Inner loop, continuous design then discretization</span>
+            <h3>Design in continuous time, then discretize</h3>
+            <p>The inner loop controller was designed as a continuous (analog) controller in Simulink, using the modelled motor. I checked overshoot and settling time in simulation first. I then discretized it with a chosen method (Tustin) at the firmware's 1 ms sampling interval, and confirmed the discrete version behaved like the continuous one before going near hardware.</p>
+            <p>Two details I learned to take seriously: write controller coefficients with full precision, since rounding can destabilize a discrete controller, and make sure the controller design uses the same sampling interval the firmware runs at.</p>
+          </div>
+        </li>
+
+        <li class="stage">
+          <span class="num">04</span>
+          <div>
+            <span class="when">Lab 3 · Outer loop, first attempt</span>
+            <h3>Test the supplied lead compensator on the full plant</h3>
+            <p>The outer loop maps ball position error to a beam-angle command. I first simulated the supplied lead compensator on the full model (inner loop plus ball) with a repeated square wave between the two set points. Then I discretized it at a 20 ms outer-loop sampling interval and ran it on the apparatus.</p>
+            <p>Why it mattered: a lead compensator has finite DC gain. To hold the ball at a constant offset, it needs a steady beam angle that the controller only produces when the error is nonzero. The ball therefore settles short of the target. This is the clearest case for adding integral action.</p>
+          </div>
+        </li>
+
+        <li class="stage">
+          <span class="num">05</span>
+          <div>
+            <span class="when">Lab 3 · Outer loop, integral action (PI-type)</span>
+            <h3>Add an integrator and place the closed-loop poles</h3>
+            <p>I replaced the lead compensator with a controller that has an integrator in the loop, in the form C(s) = (b₂s² + b₁s + b₀) / (s(s + a₀)). The design is pole placement: choose a damping ratio that gives low overshoot, a natural frequency that settles well inside the 7-second specification, and extra poles further left so they do not dominate. Matching coefficients of the characteristic polynomial then gives the controller.</p>
+            <p>The result has an integrator, which removes steady-state error, and the design choices come straight from the specifications rather than from trial and error.</p>
+          </div>
+        </li>
+
+        <li class="stage">
+          <span class="num">06</span>
+          <div>
+            <span class="when">Lab 3 · Outer loop, PID-type structure</span>
+            <h3>Rewrite the controller in parallel form</h3>
+            <p>Partial-fraction expansion splits the controller into three parallel terms: a proportional term, an integrator, and a first-order filtered term that behaves like a derivative. This is a PID-type structure with the derivative action filtered for noise. Writing it this way lets me reach the integrator state directly, which matters for the next step. I discretized each term with Tustin at the 20 ms outer-loop interval; the sum is identical to the original discrete controller when nothing saturates.</p>
+          </div>
+        </li>
+
+        <li class="stage">
+          <span class="num">07</span>
+          <div>
+            <span class="when">Lab 3 · Hardware realities</span>
+            <h3>Fix integrator windup and ball stiction</h3>
+            <p><strong>Windup:</strong> when the ball is pinned against an end-stop, or the motor saturates, the integrator keeps accumulating error and the ball overshoots badly once it moves. I added conditional integration anti-windup: the integrator is held whenever the output is saturated and the error would push it further into saturation. In simulation, the same controller went from a large overshoot to a much smaller one.</p>
+            <p><strong>Ball stiction:</strong> the ball sticks on the beam for small motions. I added an anti-stiction block that gives a small extra drive in the direction of motion. Once both fixes were in, the controller met the specifications on the apparatus across repeated cycles between the two set points.</p>
+          </div>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap prose">
+      <h2>The controller ladder</h2>
+      <p>Put side by side, the stages show how each controller type earned its place.</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Stage</th><th>Form</th><th>Loop</th><th>What it adds</th><th>Limitation it left</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>1–2</td><td>Proportional (P)</td><td>Inner: gear angle</td><td>Fast, simple tracking of the commanded angle</td><td>Needs stiction offset and saturation to behave on the real motor</td></tr>
+            <tr><td>3</td><td>Discretized inner loop</td><td>Inner: 1 ms sampling</td><td>Digital implementation that matches its continuous design</td><td>Requires careful coefficient precision</td></tr>
+            <tr><td>4</td><td>Lead compensator</td><td>Outer: ball position</td><td>Phase lead and damping for the double-integrator plant</td><td>Finite DC gain leaves a steady-state error</td></tr>
+            <tr class="highlight"><td>5</td><td>PI-type, pole-placed</td><td>Outer: ball position</td><td>Integral action for zero steady-state error, with poles set by specification</td><td>Integrator windup at end-stops and saturation</td></tr>
+            <tr class="highlight"><td>6–7</td><td>PID-type (parallel form), anti-windup, anti-stiction</td><td>Outer: 20 ms sampling</td><td>Proportional, integral and filtered derivative action, with protection for saturation and stiction</td><td>Results depend on the sampling interval and on stiction values measured before the beam was attached</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Lessons</h3>
+      <ul>
+        <li>Model the nonlinearities before tuning. Stiction, saturation and windup dominated the final performance more than the linear design did.</li>
+        <li>Keep saturated values in separate variables from the signals fed back into the controller, so the nonlinearity is not part of the feedback loop.</li>
+        <li>Check the discrete controller against its continuous design in simulation before it touches hardware.</li>
+        <li>Measure stiction again after the beam is attached. The offsets changed once the load changed.</li>
+      </ul>
+
+      <div class="credit">
+        Lab work was done with a partner. The course provided the apparatus, the Arduino library and the lab handout. Lab reports, controller code and measured data are not published on this site, in line with the course policy.
+      </div>
+
+      <nav class="next-links" aria-label="Next project">
+        <a class="textlink" href="../index.html#projects">Back to all projects</a>
+        <a class="textlink" href="joint-torque-ml.html">Next: joint torque with machine learning</a>
+      </nav>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <span>© 2026 Vikesh Mistry</span>
+    <span><a href="../index.html">Home</a> · <a href="../about.html">About</a> · <a href="../index.html#contact">Contact</a></span>
+  </div>
+</footer>
+
+</body>
+</html>

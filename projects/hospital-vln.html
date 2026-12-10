@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hospital Navigation in Isaac Sim | Vikesh Mistry</title>
+  <meta name="description" content="A hyperrealistic hospital environment in NVIDIA Isaac Sim, a language-guided navigation stack for a mobile robot, and a planned comparison of OmniNav, DualVLN and StreamVLN.">
+  <meta name="theme-color" content="#f6f5f1">
+  <link rel="icon" href="../assets/img/turtle.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/css/site.css">
+  <style>
+    .pipeline { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 22px 0; }
+    .pipe-step { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 14px 16px; font-size: 0.9rem; color: var(--ink-soft); position: relative; }
+    .pipe-step strong { display: block; font-family: var(--font-mono); font-size: 0.76rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); margin-bottom: 6px; font-weight: 500; }
+    .pipe-step.motion { border-color: var(--accent); background: var(--accent-soft); }
+  </style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../index.html">Vikesh Mistry</a>
+    <nav class="nav" aria-label="Main">
+      <a href="../index.html#projects">Projects</a>
+      <a href="../about.html">About</a>
+      <a href="../index.html#contact">Contact</a>
+      <a class="nav-cta" href="../assets/files/Vikesh-Mistry-Resume.pdf">Résumé</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+  <section class="page-hero">
+    <div class="wrap">
+      <a class="back" href="../index.html#projects">← All projects</a>
+      <p class="eyebrow">Isaac Sim · ROS 2 · Nav2 · Vision-language navigation</p>
+      <h1>Hospital navigation in Isaac Sim</h1>
+      <p class="lede">A mobile robot should be able to hear "go to room 214" or "find the red chair" and get there through a busy ward. I built much of the hospital it drives through, and I'm setting up a head-to-head comparison of three recent vision-language navigation models on the same routes.</p>
+      <div class="meta">
+        <span><strong>Team repo</strong> with Amin Yazdanshenas</span>
+        <span><strong>Simulator</strong> Isaac Sim 6.0.1, Nova Carter AMR</span>
+        <span><strong>Status</strong> <span class="status">Scene built · comparison planned</span></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 1. SCENE -->
+  <section class="section section--tight">
+    <div class="wrap prose">
+      <h2>1 · The environment</h2>
+      <p>The aim was a scene that looks and behaves like a real building. A robot in a hospital meets clutter, signs, wheelchairs and people in every corridor, and a model that works in an empty room can fail badly there. So the scene had to be dense and believable.</p>
+
+      <h3>What I built</h3>
+      <ul>
+        <li><strong>Ward decor:</strong> 32 placed props, a decor panel, hand-placed room signs, and hand-sanitizer dispensers under the room plaques.</li>
+        <li><strong>Pharmacy:</strong> windows, a hanging sign, station cards, monitors and card readers.</li>
+        <li><strong>Reception and waiting:</strong> a receptionist and a standing nurse behind the counter, with patients waiting in the waiting area.</li>
+        <li><strong>Mobility equipment and staff:</strong> pushed and self-propelled wheelchairs, beds, nurses pushing wheelchairs, and a people file that fills the wards.</li>
+        <li><strong>Fixes along the way:</strong> wheelchair patient arms, nurses pushing wheelchairs, and patients on beds.</li>
+      </ul>
+      <p>Amin built the ward traffic and the ORCA pedestrian steering, the first room plaques, lighting and people, the VLM-plus-Nav2 baseline this scene runs on, and the VLA track.</p>
+
+      <div class="gallery">
+        <figure>
+          <img src="../assets/img/ward-corridor.png" alt="Hospital ward corridor in Isaac Sim with room plaques and signs on both walls." width="1200" height="600" loading="lazy">
+          <figcaption>Ward corridor with room plaques and signage.</figcaption>
+        </figure>
+        <figure>
+          <img src="../assets/img/arrived-red-chair.png" alt="Robot's camera view on arrival at the red chair in the object-search task." width="1200" height="800" loading="lazy">
+          <figcaption>The robot's camera view on arrival at the target chair.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. STACK -->
+  <section class="section section--alt">
+    <div class="wrap prose">
+      <h2>2 · How language becomes motion</h2>
+      <p>The baseline stack keeps the language model away from the motors. A vision-language model finds what the instruction names; the robot's standard navigation stack does all the moving. That boundary is a hard rule in the codebase: no perception node publishes velocity commands.</p>
+
+      <div class="pipeline" aria-label="Pipeline from instruction to motion">
+        <div class="pipe-step"><strong>1 · Instruction</strong>"Navigate to the red chair."</div>
+        <div class="pipe-step"><strong>2 · Parser</strong>Turns the phrase into a target and rival objects.</div>
+        <div class="pipe-step"><strong>3 · Perception</strong>Open-vocabulary detection (OWLv2) plus depth to a map point.</div>
+        <div class="pipe-step"><strong>4 · Goal manager</strong>Picks a standoff pose and sends a goal.</div>
+        <div class="pipe-step motion"><strong>5 · Nav2</strong>Plans, controls and recovers. Owns every velocity command.</div>
+      </div>
+
+      <h3>The simulation stack</h3>
+      <ul>
+        <li><strong>Simulator:</strong> Isaac Sim with a Nova Carter mobile robot in the hospital scene.</li>
+        <li><strong>Middleware:</strong> ROS 2 Jazzy, slam_toolbox for mapping, Nav2 for planning and control.</li>
+        <li><strong>Search behaviour:</strong> to look around, the robot calls Nav2's Spin and BackUp actions rather than publishing rotation commands.</li>
+      </ul>
+
+      <h3>A learned navigation track</h3>
+      <p>The repo also has an experimental vision-language-action track. It is a small navigation policy with a ResNet-18 image encoder and a frozen CLIP text encoder (about 12 million trainable parameters), and it outputs a short path of waypoints. Nav2 still turns those waypoints into wheel speeds, so the policy never publishes velocity either. The data comes from the baseline driving the robot in simulation, and a second backbone uses a frozen V-JEPA 2 encoder over short clips.</p>
+    </div>
+  </section>
+
+  <!-- 3. COMPARISON -->
+  <section class="section">
+    <div class="wrap prose">
+      <h2>3 · Comparing VLN models for a hospital robot</h2>
+      <p>Three recent models are candidates for the comparison. They make different bets about how a robot should see, remember and act. The descriptions below come from the papers and their public code. The hospital comparison has not been run yet, and the last column is my own reasoning about what each design should be good or bad at, not a measured result.</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Model</th><th>Core idea</th><th>Memory and perception</th><th>Output</th><th>What I expect in a hospital (to test)</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>OmniNav</strong><br><span class="muted">arXiv 2509.25687 · ICLR 2026</span></td>
+              <td>One framework for instruction-following, object-goal, point-goal navigation and frontier exploration. A fast module plans from short-range context; a slow deliberative module reads longer history and frontier candidates to choose subgoals.</td>
+              <td>Short visual context for the fast module; longer history for the slow one.</td>
+              <td>Continuous waypoints with position and heading. The authors report control up to 5 Hz on a real robot.</td>
+              <td>Frontier exploration could help in unmapped wings. The slow planner may add latency when someone steps into the path.</td>
+            </tr>
+            <tr>
+              <td><strong>DualVLN</strong><br><span class="muted">arXiv 2512.08186 · ICLR 2026</span></td>
+              <td>Dual-system design, "ground slow, move fast". A VLM planner (System 2) forecasts mid-term waypoints through image-grounded reasoning. A diffusion-transformer policy (System 1) turns pixel goals and planner features into trajectories.</td>
+              <td>The planner reasons over images. The fast policy conditions on the latest pixel goal and the planner's latent features.</td>
+              <td>Trajectories from the diffusion policy. Code is in InternNav (InternVLA-N1).</td>
+              <td>The fast tier should react to people and wheelchairs. The authors note that earlier slow-fast designs did not handle long-horizon, cross-building routes, which a hospital needs.</td>
+            </tr>
+            <tr>
+              <td><strong>StreamVLN</strong><br><span class="muted">arXiv 2507.05240</span></td>
+              <td>A streaming Video-LLM for VLN with SlowFast context modelling. A fast sliding window keeps responses quick, and a slow long-term memory keeps the route in view.</td>
+              <td>Streaming video. Past key/value states are reused, so the cost of a long stream stays bounded. Built on LLaVA-Video, per its README.</td>
+              <td>Navigation actions from the language model. The action format needs checking against the paper before implementation.</td>
+              <td>Bounded memory should suit long corridors and multi-wing routes. Its response latency under crowded conditions is the open question.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Where the comparison will look hardest</h3>
+      <ul>
+        <li><strong>Reaction time.</strong> A person or wheelchair stepping into the path has to be avoided within a fraction of a second. Fast-tier designs and per-step latency matter more here than average path quality.</li>
+        <li><strong>Long routes.</strong> Hospital routes cross wings and floors. Memory and exploration strategy decide whether a model recovers from a wrong turn.</li>
+        <li><strong>Hospital language.</strong> "Go to room 214" depends on reading plaques, and "the nearest bed" depends on the scene. None of these models was designed around hospital signage, so the comparison has to test that directly.</li>
+      </ul>
+
+      <h3>How the comparison will be run</h3>
+      <ul>
+        <li><strong>Same robot, scene and seeds.</strong> Every model drives the same Nova Carter in the same hospital, with the same random seeds for people and wheelchairs.</li>
+        <li><strong>Same routes and instructions.</strong> A fixed route set covers room-number goals in each wing, object goals such as the red chair, and crowd density from empty corridors to busy ones.</li>
+        <li><strong>Equal inputs, stated clearly.</strong> The baseline uses depth; some VLN models use RGB only. Those differences are recorded in the results, not hidden.</li>
+        <li><strong>Metrics.</strong> Success rate, time to goal, path length, closest approach to people, collisions or emergency stops, decisions per second, and recovery events.</li>
+      </ul>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Model</th><th>Public code</th><th>Integrated with Nav2 here</th><th>Hospital runs</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>OmniNav</td><td>Yes (amap-cvlab/OmniNav)</td><td>Not started</td><td>Not started</td></tr>
+            <tr><td>DualVLN</td><td>Yes (InternNav)</td><td>Not started</td><td>Not started</td></tr>
+            <tr><td>StreamVLN</td><td>Yes (InternRobotics/StreamVLN)</td><td>Not started</td><td>Not started</td></tr>
+            <tr class="highlight"><td>Baseline (VLM + Nav2, this repo)</td><td>Yes (team repo)</td><td>Yes</td><td>Scene and object-search runs</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout">
+        <p><strong>Results will be added here once the runs are done.</strong> Until then, nothing on this page should be read as a measured comparison.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--tight">
+    <div class="wrap prose">
+      <h2>What I learned</h2>
+      <p>Simulation realism matters more than it looks like it should. Small details such as signage that reads from the camera, staff standing where staff stand, and wheelchairs that actually block a corridor change what a navigation model has to handle. Keeping the language model out of the motor loop has also made the system easier to debug: when the robot misbehaves, the fault is almost always in perception or goal selection, and Nav2's logs show which.</p>
+
+      <div class="credit">
+        Team repository, with Amin Yazdanshenas. Section 1 combines my decor, pharmacy, reception, staff, wheelchair and people work with Amin's ward traffic, pedestrian steering, plaques and lighting. The VLM-plus-Nav2 baseline and the VLA track are also Amin's.
+      </div>
+
+      <nav class="next-links" aria-label="Project navigation">
+        <a class="textlink" href="joint-torque-ml.html">Previous: joint torque with machine learning</a>
+        <a class="textlink" href="../index.html#projects">Back to all projects</a>
+      </nav>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <span>© 2026 Vikesh Mistry</span>
+    <span><a href="../index.html">Home</a> · <a href="../about.html">About</a> · <a href="../index.html#contact">Contact</a></span>
+  </div>
+</footer>
+
+</body>
+</html>
